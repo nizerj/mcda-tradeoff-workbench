@@ -1,0 +1,45 @@
+{
+  "name": "City Apartment Selection",
+  "description": "Synthetic multi-criteria apartment evaluation balancing monthly cost, commute, floor area, and light.",
+  "criteria": [
+    { "id": "rent", "name": "Monthly Rent", "weight": 0.35, "direction": "cost", "unit": "USD/mo" },
+    { "id": "commute", "name": "Commute Time", "weight": 0.25, "direction": "cost", "unit": "min" },
+    { "id": "area", "name": "Floor Area", "weight": 0.20, "direction": "benefit", "unit": "sq ft" },
+    { "id": "light", "name": "Daylight Score", "weight": 0.12, "direction": "benefit", "unit": "1-10" },
+    { "id": "noise", "name": "Street Noise", "weight": 0.08, "direction": "cost", "unit": "dBA" }
+  ],
+  "alternatives": [
+    {
+      "id": "oakwood-4b",
+      "name": "Oakwood Terrace 4B",
+      "scores": { "rent": 2450, "commute": 22, "area": 860, "light": 8, "noise": 52 }
+    },
+    {
+      "id": "riverfront-9a",
+      "name": "Riverfront Lofts 9A",
+      "scores": { "rent": 2890, "commute": 14, "area": 940, "light": 9, "noise": 58 }
+    },
+    {
+      "id": "elm-garden-1c",
+      "name": "Elm Garden 1C",
+      "scores": { "rent": 2100, "commute": 38, "area": 790, "light": 5, "noise": 45 }
+    },
+    {
+      "id": "station-hub-6d",
+      "name": "Station Hub 6D",
+      "scores": { "rent": 2620, "commute": 11, "area": 720, "light": 7, "noise": 64 }
+    },
+    {
+      "id": "maple-courtyard-3a",
+      "name": "Maple Courtyard 3A",
+      "scores": { "rent": 2380, "commute": 26, "area": 880, "light": 8, "noise": 48 }
+    }
+  ],
+  "pairwise_matrix": [
+    [1.0,   2.0,   2.0,   3.0,   4.0],
+    [0.5,   1.0,   1.5,   2.0,   3.0],
+    [0.5,   0.6667, 1.0,  2.0,   3.0],
+    [0.3333, 0.5,  0.5,   1.0,   2.0],
+    [0.25,  0.3333, 0.3333, 0.5, 1.0]
+  ]
+}

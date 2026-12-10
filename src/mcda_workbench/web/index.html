@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MCDA Tradeoff Workbench</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <h1>MCDA Tradeoff Workbench</h1>
+      <p class="subtitle">Weighted-sum min-max scorer, criterion tradeoff breakdown, and pairwise matrix viewer</p>
+    </div>
+    <div class="controls">
+      <label for="fixture-select">Scenario</label>
+      <select id="fixture-select"></select>
+      <button id="apply-pairwise-btn">Apply Pairwise Geo-Mean Weights</button>
+    </div>
+  </header>
+
+  <div id="error-banner" class="error-banner hidden"></div>
+
+  <main class="layout">
+    <section class="panel">
+      <h2>Criteria Weights</h2>
+      <div id="weights-list" class="weights-list"></div>
+
+      <h2>Decision Matrix</h2>
+      <div class="table-wrap">
+        <table id="matrix-table"></table>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Ranked Comparison &amp; Criterion Contributions</h2>
+      <div id="bar-chart" class="chart-box"></div>
+
+      <h2>Ranking Table</h2>
+      <div class="table-wrap">
+        <table id="ranking-table">
+          <thead>
+            <tr>
+              <th>Rank</th>
+              <th>Alternative</th>
+              <th class="num">Total Score</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+
+      <h2>Pairwise Comparison Matrix (Reciprocal)</h2>
+      <div class="table-wrap">
+        <table id="pairwise-table"></table>
+      </div>
+    </section>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>

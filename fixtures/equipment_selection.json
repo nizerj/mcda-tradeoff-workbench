@@ -1,0 +1,40 @@
+{
+  "name": "Workshop CNC Router Selection",
+  "description": "Synthetic equipment procurement tradeoff across price, repeatability, spindle power, footprint, and warranty.",
+  "criteria": [
+    { "id": "price", "name": "Purchase Price", "weight": 0.30, "direction": "cost", "unit": "USD" },
+    { "id": "accuracy", "name": "Positioning Error", "weight": 0.25, "direction": "cost", "unit": "um" },
+    { "id": "throughput", "name": "Feed Rate", "weight": 0.20, "direction": "benefit", "unit": "mm/min" },
+    { "id": "footprint", "name": "Floor Footprint", "weight": 0.15, "direction": "cost", "unit": "sq m" },
+    { "id": "warranty", "name": "Warranty Coverage", "weight": 0.10, "direction": "benefit", "unit": "months" }
+  ],
+  "alternatives": [
+    {
+      "id": "atlas-m2",
+      "name": "Atlas M2 Pro",
+      "scores": { "price": 14500, "accuracy": 18, "throughput": 6500, "footprint": 3.4, "warranty": 24 }
+    },
+    {
+      "id": "kestrel-x5",
+      "name": "Kestrel X5",
+      "scores": { "price": 18900, "accuracy": 9, "throughput": 8200, "footprint": 4.2, "warranty": 36 }
+    },
+    {
+      "id": "benchmill-s",
+      "name": "BenchMill Compact S",
+      "scores": { "price": 9800, "accuracy": 32, "throughput": 4200, "footprint": 1.9, "warranty": 12 }
+    },
+    {
+      "id": "vertex-400",
+      "name": "Vertex 400 Precision",
+      "scores": { "price": 16200, "accuracy": 12, "throughput": 7100, "footprint": 2.8, "warranty": 24 }
+    }
+  ],
+  "pairwise_matrix": [
+    [1.0, 1.5, 2.0, 2.0, 3.0],
+    [0.6667, 1.0, 1.5, 2.0, 3.0],
+    [0.5, 0.6667, 1.0, 1.5, 2.0],
+    [0.5, 0.5, 0.6667, 1.0, 2.0],
+    [0.3333, 0.3333, 0.5, 0.5, 1.0]
+  ]
+}
