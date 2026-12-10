@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import argparse
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
@@ -13,7 +13,7 @@ from urllib.parse import parse_qs, urlparse
 
 from .analysis import analyze_weight_sensitivity, extract_pareto_frontier
 from .pairwise import load_pairwise_matrix
-from .schema import SchemaError, parse_decision_problem
+from .schema import DecisionProblem, SchemaError, parse_decision_problem
 from .topsis import score_topsis
 from .weighted_sum import score_weighted_sum
 
@@ -21,8 +21,59 @@ WEB_DIR = Path(__file__).resolve().parent / "web"
 DEFAULT_FIXTURES_DIR = Path(__file__).resolve().parents[2] / "fixtures"
 
 
+def _build_ahp_problem(problem: DecisionProblem, ahp_weights: tuple[float, ...]) -> DecisionProblem:
+    updated_criteria = tuple(
+        replace(criterion, weight=float(ahp_weights[idx]))
+        for idx, criterion in enumerate(problem.criteria)
+    )
+    return replace(problem, criteria=updated_criteria)
+
+
+def _build_comparison_payload(
+    ws_rankings: list[dict[str, Any]],
+    topsis_rankings: list[dict[str, Any]],
+    ahp_rankings: list[dict[str, Any]],
+    ahp_from_pairwise: bool,
+    consistency_ratio: float | None,
+) -> dict[str, Any]:
+    topsis_map = {item["alternative_id"]: item for item in topsis_rankings}
+    ahp_map = {item["alternative_id"]: item for item in ahp_rankings}
+
+    rows: list[dict[str, Any]] = []
+    for ws_item in ws_rankings:
+        aid = ws_item["alternative_id"]
+        t_item = topsis_map[aid]
+        a_item = ahp_map[aid]
+        ranks = (ws_item["rank"], t_item["rank"], a_item["rank"])
+        rows.append(
+            {
+                "alternative_id": aid,
+                "alternative_name": ws_item["alternative_name"],
+                "weighted_sum_rank": ws_item["rank"],
+                "weighted_sum_score": ws_item["total_score"],
+                "topsis_rank": t_item["rank"],
+                "topsis_score": t_item["closeness_coefficient"],
+                "ahp_rank": a_item["rank"],
+                "ahp_score": a_item["total_score"],
+                "rank_spread": max(ranks) - min(ranks),
+                "rank_differs": len(set(ranks)) > 1,
+            }
+        )
+
+    return {
+        "methods": ["weighted_sum", "topsis", "ahp"],
+        "ahp_from_pairwise": ahp_from_pairwise,
+        "ahp_consistency_ratio": consistency_ratio,
+        "weighted_sum": ws_rankings,
+        "topsis": topsis_rankings,
+        "ahp": ahp_rankings,
+        "rows": rows,
+        "any_rank_difference": any(row["rank_differs"] for row in rows),
+    }
+
+
 def evaluate_problem_payload(raw_payload: dict[str, Any]) -> dict[str, Any]:
-    """Validate, score, and compute AHP, TOPSIS, Pareto, and sensitivity outputs."""
+    """Validate, score, and compute AHP, TOPSIS, Pareto, sensitivity, and method comparison outputs."""
     problem = parse_decision_problem(raw_payload)
     ws_result = score_weighted_sum(problem)
     topsis_result = score_topsis(problem)
@@ -32,16 +83,17 @@ def evaluate_problem_payload(raw_payload: dict[str, Any]) -> dict[str, Any]:
     pairwise_payload = None
     if problem.pairwise_matrix is not None:
         pw = load_pairwise_matrix(problem.pairwise_matrix)
+        ahp_weights_map = {
+            problem.criteria[i].id: pw.ahp_weights[i]
+            for i in range(len(problem.criteria))
+        }
         pairwise_payload = {
             "matrix": [list(r) for r in pw.matrix],
             "geometric_mean_weights": {
                 problem.criteria[i].id: pw.geometric_mean_weights[i]
                 for i in range(len(problem.criteria))
             },
-            "ahp_weights": {
-                problem.criteria[i].id: pw.ahp_weights[i]
-                for i in range(len(problem.criteria))
-            },
+            "ahp_weights": ahp_weights_map,
             "max_reciprocity_error": pw.max_reciprocity_error,
             "lambda_max": pw.lambda_max,
             "consistency_index": pw.consistency_index,
@@ -49,13 +101,43 @@ def evaluate_problem_payload(raw_payload: dict[str, Any]) -> dict[str, Any]:
             "consistency_ratio": pw.consistency_ratio,
             "is_consistent": pw.is_consistent,
         }
+        ahp_problem = _build_ahp_problem(problem, pw.ahp_weights)
+        ahp_ws_result = score_weighted_sum(ahp_problem)
+        ahp_rankings = [asdict(item) for item in ahp_ws_result.rankings]
+        ahp_payload = {
+            "available": True,
+            "weights": ahp_weights_map,
+            "consistency_ratio": pw.consistency_ratio,
+            "is_consistent": pw.is_consistent,
+            "rankings": ahp_rankings,
+        }
+    else:
+        ahp_rankings = [asdict(item) for item in ws_result.rankings]
+        ahp_payload = {
+            "available": False,
+            "weights": ws_result.normalized_weights,
+            "consistency_ratio": None,
+            "is_consistent": True,
+            "rankings": ahp_rankings,
+        }
+
+    ws_rankings = [asdict(item) for item in ws_result.rankings]
+    topsis_rankings = [asdict(item) for item in topsis_result.rankings]
 
     topsis_payload = {
         "normalized_weights": topsis_result.normalized_weights,
         "ideal_best": topsis_result.ideal_best,
         "ideal_worst": topsis_result.ideal_worst,
-        "rankings": [asdict(item) for item in topsis_result.rankings],
+        "rankings": topsis_rankings,
     }
+
+    comparison_payload = _build_comparison_payload(
+        ws_rankings=ws_rankings,
+        topsis_rankings=topsis_rankings,
+        ahp_rankings=ahp_rankings,
+        ahp_from_pairwise=problem.pairwise_matrix is not None,
+        consistency_ratio=ahp_payload["consistency_ratio"],
+    )
 
     pareto_payload = {
         "frontier_ids": list(pareto_result.frontier_ids),
@@ -110,9 +192,11 @@ def evaluate_problem_payload(raw_payload: dict[str, Any]) -> dict[str, Any]:
     return {
         "problem": raw_payload,
         "normalized_weights": ws_result.normalized_weights,
-        "rankings": [asdict(item) for item in ws_result.rankings],
+        "rankings": ws_rankings,
         "pairwise": pairwise_payload,
+        "ahp": ahp_payload,
         "topsis": topsis_payload,
+        "comparison": comparison_payload,
         "pareto": pareto_payload,
         "sensitivity": sensitivity_payload,
     }
@@ -144,6 +228,14 @@ def create_handler(fixtures_dir: Path):
             self.end_headers()
             self.wfile.write(data)
 
+        def _load_fixture_json(self, fixture_name: str) -> dict[str, Any] | None:
+            name = Path(fixture_name).name
+            target = fixtures_dir / name
+            if not target.is_file():
+                self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Fixture '{name}' not found."})
+                return None
+            return json.loads(target.read_text(encoding="utf-8"))
+
         def do_GET(self) -> None:
             parsed = urlparse(self.path)
             path = parsed.path
@@ -164,15 +256,23 @@ def create_handler(fixtures_dir: Path):
                 self._send_json(HTTPStatus.OK, {"fixtures": files})
                 return
 
-            if path == "/api/evaluate":
-                name = Path(query.get("fixture", ["apartment_hunt.json"])[0]).name
-                target = fixtures_dir / name
-                if not target.is_file():
-                    self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Fixture '{name}' not found."})
+            if path in {"/api/evaluate", "/api/compare"}:
+                raw = self._load_fixture_json(query.get("fixture", ["apartment_hunt.json"])[0])
+                if raw is None:
                     return
                 try:
-                    raw = json.loads(target.read_text(encoding="utf-8"))
-                    self._send_json(HTTPStatus.OK, evaluate_problem_payload(raw))
+                    evaluated = evaluate_problem_payload(raw)
+                    if path == "/api/compare":
+                        self._send_json(
+                            HTTPStatus.OK,
+                            {
+                                "problem_name": raw.get("name", ""),
+                                "comparison": evaluated["comparison"],
+                                "pairwise": evaluated["pairwise"],
+                            },
+                        )
+                    else:
+                        self._send_json(HTTPStatus.OK, evaluated)
                 except SchemaError as exc:
                     self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
                 return
@@ -181,7 +281,7 @@ def create_handler(fixtures_dir: Path):
 
         def do_POST(self) -> None:
             parsed = urlparse(self.path)
-            if parsed.path != "/api/evaluate":
+            if parsed.path not in {"/api/evaluate", "/api/compare"}:
                 self.send_error(HTTPStatus.NOT_FOUND, "Not found")
                 return
             length = int(self.headers.get("Content-Length", "0"))
@@ -189,7 +289,17 @@ def create_handler(fixtures_dir: Path):
             try:
                 raw_payload = json.loads(raw_bytes.decode("utf-8"))
                 result = evaluate_problem_payload(raw_payload)
-                self._send_json(HTTPStatus.OK, result)
+                if parsed.path == "/api/compare":
+                    self._send_json(
+                        HTTPStatus.OK,
+                        {
+                            "problem_name": raw_payload.get("name", ""),
+                            "comparison": result["comparison"],
+                            "pairwise": result["pairwise"],
+                        },
+                    )
+                else:
+                    self._send_json(HTTPStatus.OK, result)
             except (UnicodeDecodeError, json.JSONDecodeError, SchemaError) as exc:
                 self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
 

@@ -8,54 +8,238 @@
 </head>
 <body>
   <header class="topbar">
-    <div>
-      <h1>MCDA Tradeoff Workbench</h1>
-      <p class="subtitle">Weighted-sum min-max scorer, criterion tradeoff breakdown, and pairwise matrix viewer</p>
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2">
+          <polygon points="12 2 21 7 21 17 12 22 3 17 3 7"></polygon>
+          <polyline points="12 2 12 12 21 7"></polyline>
+          <line x1="12" y1="12" x2="3" y2="7"></line>
+          <line x1="12" y1="12" x2="12" y2="22"></line>
+        </svg>
+      </div>
+      <div>
+        <h1>MCDA Tradeoff Workbench</h1>
+        <p id="scenario-desc" class="subtitle">Multi-criteria decision analysis, AHP consistency, Pareto frontier, and sensitivity explorer</p>
+      </div>
     </div>
+
     <div class="controls">
-      <label for="fixture-select">Scenario</label>
-      <select id="fixture-select"></select>
-      <button id="apply-pairwise-btn">Apply Pairwise Geo-Mean Weights</button>
+      <div class="control-group">
+        <label for="fixture-select">Scenario</label>
+        <select id="fixture-select"></select>
+      </div>
+      <div class="control-actions">
+        <button id="reset-scenario-btn" type="button" class="btn btn-ghost" title="Reload original scenario from fixture">Reset</button>
+        <button id="export-json-btn" type="button" class="btn btn-ghost" title="Download decision report JSON (inputs, weights, rankings, sensitivity thresholds)">Export Report JSON</button>
+      </div>
     </div>
   </header>
 
-  <div id="error-banner" class="error-banner hidden"></div>
+  <div id="error-banner" class="error-banner hidden" role="alert"></div>
 
-  <main class="layout">
-    <section class="panel">
-      <h2>Criteria Weights</h2>
-      <div id="weights-list" class="weights-list"></div>
-
-      <h2>Decision Matrix</h2>
-      <div class="table-wrap">
-        <table id="matrix-table"></table>
-      </div>
+  <main class="workbench">
+    <!-- KPI Summary Strip -->
+    <section class="kpi-strip" aria-label="Decision Summary Metrics">
+      <article class="kpi-card">
+        <span class="kpi-label">Weighted-Sum Leader</span>
+        <strong id="kpi-ws-leader" class="kpi-value">—</strong>
+        <span id="kpi-ws-score" class="kpi-sub">Score: —</span>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">TOPSIS Leader</span>
+        <strong id="kpi-topsis-leader" class="kpi-value">—</strong>
+        <span id="kpi-topsis-score" class="kpi-sub">Closeness: —</span>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Pareto Frontier</span>
+        <strong id="kpi-pareto-count" class="kpi-value">—</strong>
+        <span id="kpi-pareto-sub" class="kpi-sub">Non-dominated options</span>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">AHP Consistency (CR)</span>
+        <div class="kpi-inline">
+          <strong id="kpi-cr-value" class="kpi-value">—</strong>
+          <span id="cr-indicator" class="status-pill neutral">N/A</span>
+        </div>
+        <span id="kpi-cr-sub" class="kpi-sub">Threshold ≤ 0.10</span>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Rank Stability</span>
+        <strong id="kpi-sensitivity-margin" class="kpi-value">—</strong>
+        <span id="kpi-sensitivity-sub" class="kpi-sub">Nearest winner reversal</span>
+      </article>
     </section>
 
-    <section class="panel">
-      <h2>Ranked Comparison &amp; Criterion Contributions</h2>
-      <div id="bar-chart" class="chart-box"></div>
+    <!-- Primary Workbench: Inputs & Rankings -->
+    <section class="workbench-grid">
+      <!-- Criteria Weights & AHP Consistency -->
+      <article class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>Criteria Weights &amp; Directions</h2>
+            <p class="panel-note">Auto-normalizing sliders (sum = 100%) with Benefit/Cost toggles</p>
+          </div>
+          <div class="panel-actions">
+            <button id="equal-weights-btn" type="button" class="btn btn-sm btn-ghost">Equalize</button>
+            <button id="apply-ahp-btn" type="button" class="btn btn-sm btn-accent" disabled>Apply AHP</button>
+            <button id="apply-pairwise-btn" type="button" class="btn btn-sm btn-ghost" disabled>Geo-Mean</button>
+          </div>
+        </div>
+        <div id="weights-list" class="weights-list"></div>
 
-      <h2>Ranking Table</h2>
-      <div class="table-wrap">
-        <table id="ranking-table">
-          <thead>
-            <tr>
-              <th>Rank</th>
-              <th>Alternative</th>
-              <th class="num">Total Score</th>
-            </tr>
-          </thead>
-          <tbody></tbody>
-        </table>
-      </div>
+        <div class="ahp-bar" id="ahp-metrics-bar">
+          <div class="ahp-stat">
+            <span>λ<sub>max</sub></span>
+            <strong id="ahp-lambda-max">—</strong>
+          </div>
+          <div class="ahp-stat">
+            <span>CI</span>
+            <strong id="ahp-ci">—</strong>
+          </div>
+          <div class="ahp-stat">
+            <span>RI</span>
+            <strong id="ahp-ri">—</strong>
+          </div>
+          <div class="ahp-stat">
+            <span>CR</span>
+            <strong id="ahp-cr">—</strong>
+          </div>
+          <div class="ahp-stat">
+            <span>Reciprocity Err</span>
+            <strong id="ahp-reciprocity">—</strong>
+          </div>
+        </div>
+      </article>
 
-      <h2>Pairwise Comparison Matrix (Reciprocal)</h2>
-      <div class="table-wrap">
-        <table id="pairwise-table"></table>
-      </div>
+      <!-- Editable Decision Matrix -->
+      <article class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>Decision Matrix</h2>
+            <p class="panel-note">Edit alternative names and scores inline; click column badges to toggle Benefit/Cost</p>
+          </div>
+          <div class="panel-actions">
+            <button id="add-alt-btn" type="button" class="btn btn-sm btn-accent">+ Add Alternative</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table id="matrix-table" class="matrix-table"></table>
+        </div>
+      </article>
+    </section>
+
+    <!-- 4 Interactive SVG Visualizations -->
+    <section class="charts-grid" aria-label="Interactive Visualizations">
+      <!-- (a) Multi-criteria Radar / Spider Chart -->
+      <article class="panel chart-panel">
+        <div class="panel-header">
+          <div>
+            <h2>Multi-Criteria Radar Profile</h2>
+            <p class="panel-note">Direction-adjusted min-max profile (0 = worst, 1 = best)</p>
+          </div>
+          <div id="radar-legend" class="inline-legend"></div>
+        </div>
+        <div id="radar-chart" class="chart-box"></div>
+      </article>
+
+      <!-- (b) Stacked Weighted Contribution Bar Chart -->
+      <article class="panel chart-panel">
+        <div class="panel-header">
+          <div>
+            <h2>Weighted Contribution Breakdown</h2>
+            <p class="panel-note">Additive criterion contributions to Weighted-Sum score</p>
+          </div>
+          <div id="bar-legend" class="inline-legend"></div>
+        </div>
+        <div id="bar-chart" class="chart-box"></div>
+      </article>
+
+      <!-- (c) 2D Pareto Frontier Scatter Plot -->
+      <article class="panel chart-panel">
+        <div class="panel-header">
+          <div>
+            <h2>2D Pareto Frontier Explorer</h2>
+            <p class="panel-note">Raw objective space highlighting full Pareto-optimal &amp; 2D frontier options</p>
+          </div>
+          <div class="chart-controls">
+            <label class="compact-select">
+              <span>X</span>
+              <select id="pareto-x-select"></select>
+            </label>
+            <label class="compact-select">
+              <span>Y</span>
+              <select id="pareto-y-select"></select>
+            </label>
+          </div>
+        </div>
+        <div id="pareto-chart" class="chart-box"></div>
+      </article>
+
+      <!-- (d) 1-Way Weight Sensitivity Crossover Chart -->
+      <article class="panel chart-panel">
+        <div class="panel-header">
+          <div>
+            <h2>1-Way Weight Sensitivity &amp; Rank Reversals</h2>
+            <p id="sensitivity-summary" class="panel-note">Score trajectories across 0%–100% weight sweep</p>
+          </div>
+          <div class="chart-controls">
+            <label class="compact-select">
+              <span>Criterion</span>
+              <select id="sensitivity-crit-select"></select>
+            </label>
+          </div>
+        </div>
+        <div id="sensitivity-chart" class="chart-box"></div>
+      </article>
+    </section>
+
+    <!-- Rankings Comparison & Pairwise Matrix -->
+    <section class="workbench-grid secondary-grid">
+      <article class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>Method Comparison (Weighted Sum vs. TOPSIS vs. AHP)</h2>
+            <p class="panel-note">Side-by-side rankings across all three methods; highlighted rows indicate rank disagreements</p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table id="ranking-table">
+            <thead>
+              <tr>
+                <th>WS Rank</th>
+                <th>Alternative</th>
+                <th class="num">WS Score</th>
+                <th class="num">TOPSIS Rank</th>
+                <th class="num">TOPSIS C<sub>i</sub></th>
+                <th class="num">AHP Rank</th>
+                <th class="num">AHP Score</th>
+                <th>Pareto Status</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </article>
+
+      <article class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>Pairwise Comparison Matrix (AHP Saaty 1–9)</h2>
+            <p class="panel-note">Select Saaty 1–9 judgments; reciprocals (1/a<sub>ij</sub>), AHP weights, and CR update live</p>
+          </div>
+          <div class="panel-actions">
+            <button id="init-pairwise-btn" type="button" class="btn btn-sm btn-ghost">Sync from Weights</button>
+          </div>
+        </div>
+        <div id="ahp-cr-banner" class="cr-banner neutral" role="status" aria-live="polite">CR: N/A</div>
+        <div class="table-wrap">
+          <table id="pairwise-table"></table>
+        </div>
+      </article>
     </section>
   </main>
+
+  <div id="chart-tooltip" class="chart-tooltip hidden" role="status" aria-live="polite"></div>
 
   <script src="/app.js"></script>
 </body>

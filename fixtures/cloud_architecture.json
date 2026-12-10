@@ -1,0 +1,47 @@
+{
+  "name": "Cloud Architecture Tradeoff",
+  "description": "Synthetic architecture selection across 5 deployment topologies and 6 operational criteria.",
+  "criteria": [
+    { "id": "cost", "name": "Monthly Cost", "weight": 0.24, "direction": "cost", "unit": "USD/mo" },
+    { "id": "latency", "name": "P99 Latency", "weight": 0.20, "direction": "cost", "unit": "ms" },
+    { "id": "ops_effort", "name": "Ops Effort", "weight": 0.16, "direction": "cost", "unit": "hrs/wk" },
+    { "id": "scalability", "name": "Peak Scalability", "weight": 0.15, "direction": "benefit", "unit": "kRPS" },
+    { "id": "lock_in", "name": "Vendor Lock-in", "weight": 0.10, "direction": "cost", "unit": "1-10" },
+    { "id": "reliability", "name": "Reliability SLA", "weight": 0.15, "direction": "benefit", "unit": "nines" }
+  ],
+  "alternatives": [
+    {
+      "id": "managed-k8s",
+      "name": "Managed Kubernetes",
+      "scores": { "cost": 4200, "latency": 38, "ops_effort": 16, "scalability": 85, "lock_in": 4, "reliability": 99.95 }
+    },
+    {
+      "id": "serverless-edge",
+      "name": "Serverless + Edge DB",
+      "scores": { "cost": 2900, "latency": 24, "ops_effort": 5, "scalability": 110, "lock_in": 9, "reliability": 99.92 }
+    },
+    {
+      "id": "modular-monolith",
+      "name": "Containerized Monolith",
+      "scores": { "cost": 1850, "latency": 46, "ops_effort": 7, "scalability": 35, "lock_in": 3, "reliability": 99.90 }
+    },
+    {
+      "id": "multi-cloud-mesh",
+      "name": "Multi-Cloud Service Mesh",
+      "scores": { "cost": 7400, "latency": 52, "ops_effort": 28, "scalability": 140, "lock_in": 2, "reliability": 99.99 }
+    },
+    {
+      "id": "bare-metal-vm",
+      "name": "Dedicated Bare-Metal VMs",
+      "scores": { "cost": 2600, "latency": 18, "ops_effort": 22, "scalability": 48, "lock_in": 2, "reliability": 99.85 }
+    }
+  ],
+  "pairwise_matrix": [
+    [1.0,    2.0,    2.0,    3.0,    4.0,    2.0],
+    [0.5,    1.0,    2.0,    2.0,    3.0,    1.0],
+    [0.5,    0.5,    1.0,    1.0,    2.0,    0.5],
+    [0.3333, 0.5,    1.0,    1.0,    2.0,    1.0],
+    [0.25,   0.3333, 0.5,    0.5,    1.0,    0.3333],
+    [0.5,    1.0,    2.0,    1.0,    3.0,    1.0]
+  ]
+}
