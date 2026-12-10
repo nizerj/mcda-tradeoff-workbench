@@ -11,8 +11,10 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
+from .analysis import analyze_weight_sensitivity, extract_pareto_frontier
 from .pairwise import load_pairwise_matrix
 from .schema import SchemaError, parse_decision_problem
+from .topsis import score_topsis
 from .weighted_sum import score_weighted_sum
 
 WEB_DIR = Path(__file__).resolve().parent / "web"
@@ -20,9 +22,12 @@ DEFAULT_FIXTURES_DIR = Path(__file__).resolve().parents[2] / "fixtures"
 
 
 def evaluate_problem_payload(raw_payload: dict[str, Any]) -> dict[str, Any]:
-    """Validate, score, and optionally extract baseline pairwise weights for a decision problem."""
+    """Validate, score, and compute AHP, TOPSIS, Pareto, and sensitivity outputs."""
     problem = parse_decision_problem(raw_payload)
     ws_result = score_weighted_sum(problem)
+    topsis_result = score_topsis(problem)
+    pareto_result = extract_pareto_frontier(problem)
+    sensitivity_result = analyze_weight_sensitivity(problem)
 
     pairwise_payload = None
     if problem.pairwise_matrix is not None:
@@ -33,14 +38,83 @@ def evaluate_problem_payload(raw_payload: dict[str, Any]) -> dict[str, Any]:
                 problem.criteria[i].id: pw.geometric_mean_weights[i]
                 for i in range(len(problem.criteria))
             },
+            "ahp_weights": {
+                problem.criteria[i].id: pw.ahp_weights[i]
+                for i in range(len(problem.criteria))
+            },
             "max_reciprocity_error": pw.max_reciprocity_error,
+            "lambda_max": pw.lambda_max,
+            "consistency_index": pw.consistency_index,
+            "random_index": pw.random_index,
+            "consistency_ratio": pw.consistency_ratio,
+            "is_consistent": pw.is_consistent,
         }
+
+    topsis_payload = {
+        "normalized_weights": topsis_result.normalized_weights,
+        "ideal_best": topsis_result.ideal_best,
+        "ideal_worst": topsis_result.ideal_worst,
+        "rankings": [asdict(item) for item in topsis_result.rankings],
+    }
+
+    pareto_payload = {
+        "frontier_ids": list(pareto_result.frontier_ids),
+        "dominated_ids": list(pareto_result.dominated_ids),
+        "alternatives": [
+            {
+                "alternative_id": item.alternative_id,
+                "alternative_name": item.alternative_name,
+                "is_pareto_optimal": item.is_pareto_optimal,
+                "dominated_by": list(item.dominated_by),
+                "dominates": list(item.dominates),
+            }
+            for item in pareto_result.alternatives
+        ],
+    }
+
+    sensitivity_payload = {
+        "method": sensitivity_result.method,
+        "steps": sensitivity_result.steps,
+        "criteria": {
+            cid: {
+                "criterion_id": sweep.criterion_id,
+                "criterion_name": sweep.criterion_name,
+                "baseline_weight": sweep.baseline_weight,
+                "weights": list(sweep.weights),
+                "scores_by_alternative": {
+                    aid: list(vals) for aid, vals in sweep.scores_by_alternative.items()
+                },
+                "ranks_by_alternative": {
+                    aid: list(vals) for aid, vals in sweep.ranks_by_alternative.items()
+                },
+                "thresholds": [
+                    {
+                        "criterion_id": t.criterion_id,
+                        "weight": t.weight,
+                        "before_ranking": list(t.before_ranking),
+                        "after_ranking": list(t.after_ranking),
+                        "swapped_pairs": [list(pair) for pair in t.swapped_pairs],
+                        "winner_changed": t.winner_changed,
+                        "before_winner": t.before_winner,
+                        "after_winner": t.after_winner,
+                    }
+                    for t in sweep.thresholds
+                ],
+                "winner_reversal_weights": list(sweep.winner_reversal_weights),
+                "nearest_winner_reversal_weight": sweep.nearest_winner_reversal_weight,
+            }
+            for cid, sweep in sensitivity_result.criteria_sweeps.items()
+        },
+    }
 
     return {
         "problem": raw_payload,
         "normalized_weights": ws_result.normalized_weights,
         "rankings": [asdict(item) for item in ws_result.rankings],
         "pairwise": pairwise_payload,
+        "topsis": topsis_payload,
+        "pareto": pareto_payload,
+        "sensitivity": sensitivity_payload,
     }
 
 

@@ -28,13 +28,10 @@ class WeightedSumResult:
     rankings: tuple[AlternativeScore, ...]
 
 
-def score_weighted_sum(problem: DecisionProblem) -> WeightedSumResult:
-    """Normalize criterion columns via min-max scaling and compute weighted sum scores."""
+def compute_minmax_matrix(problem: DecisionProblem) -> np.ndarray:
+    """Compute min-max normalized decision matrix of shape (m, n) respecting criterion directions."""
     criteria = problem.criteria
     alternatives = problem.alternatives
-
-    raw_weights = np.array([c.weight for c in criteria], dtype=np.float64)
-    norm_weights = raw_weights / raw_weights.sum()
 
     matrix = np.array(
         [[alt.scores[c.id] for c in criteria] for alt in alternatives],
@@ -55,6 +52,19 @@ def score_weighted_sum(problem: DecisionProblem) -> WeightedSumResult:
             normalized[:, j] = (matrix[:, j] - col_min[j]) / col_span[j]
         else:
             normalized[:, j] = (col_max[j] - matrix[:, j]) / col_span[j]
+
+    return normalized
+
+
+def score_weighted_sum(problem: DecisionProblem) -> WeightedSumResult:
+    """Normalize criterion columns via min-max scaling and compute weighted sum scores."""
+    criteria = problem.criteria
+    alternatives = problem.alternatives
+
+    raw_weights = np.array([c.weight for c in criteria], dtype=np.float64)
+    norm_weights = raw_weights / raw_weights.sum()
+
+    normalized = compute_minmax_matrix(problem)
 
     contributions = normalized * norm_weights[np.newaxis, :]
     totals = contributions.sum(axis=1)
