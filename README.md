@@ -25,15 +25,3 @@ Launch the local web UI (defaults to `http://127.0.0.1:8003`):
 ```bash
 PYTHONPATH=src python3 -m mcda_workbench.server --port 8003
 ```
-
-## Remaining 8+ Hour C2 Roadmap
-
-1. **Exact AHP Principal-Eigenvalue & Consistency Ratio Solver**: Compute principal right eigenvector (`lambda_max`), Consistency Index (CI), and Consistency Ratio (CR) against Saaty random index tables with inconsistency diagnostics.
-2. **TOPSIS Vector Normalization & Ideal-Distance Ranking**: Euclidean vector normalization, weighted ideal best/worst profiles, and closeness coefficient ranking.
-3. **Multi-Objective Pareto-Frontier Extractor**: Exact non-dominated frontier identification in raw objective space (respecting benefit/cost directions) with dominated-by explanations.
-4. **Vectorized Monte Carlo Weight-Sensitivity Engine**: 100,000-trial Dirichlet / uniform weight-perturbation simulator computing rank-acceptability indices and rank-reversal probabilities.
-
-### Done-When Benchmarks
-
-- AHP principal eigenvalue/eigenvector, CR, TOPSIS scores, and Pareto frontiers match analytical reference solutions within **`1e-8`**.
-- **100,000-trial** Monte Carlo weight-sensitivity simulation completes in under **1.0 second** using vectorized NumPy operations.
